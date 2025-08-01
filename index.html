@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>稲盛和夫の経営哲学：インタラクティブ・ダッシュボード</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #F8F7F4;
+            color: #333;
+        }
+        .nav-link {
+            transition: all 0.3s ease;
+            position: relative;
+            padding-bottom: 4px;
+        }
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background-color: #3949AB;
+            transition: width 0.3s ease;
+        }
+        .nav-link.active::after, .nav-link:hover::after {
+            width: 100%;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .philosophy-card {
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        .philosophy-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(57, 73, 171, 0.2);
+            border-color: #3949AB;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background-color: white;
+            margin: 15% auto;
+            padding: 2rem;
+            border-radius: 1rem;
+            width: 90%;
+            max-width: 500px;
+            position: relative;
+            animation: modalFadeIn 0.3s ease;
+        }
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            position: absolute;
+            right: 1rem;
+            top: 1rem;
+            cursor: pointer;
+        }
+        .close:hover {
+            color: #3949AB;
+        }
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .chart-container { position: relative; width: 100%; max-width: 600px; margin-left: auto; margin-right: auto; height: 300px; max-height: 400px; }
+        @media (min-width: 768px) { .chart-container { height: 350px; } }
+        .amoeba-container {
+            position: relative;
+            width: 250px;
+            height: 250px;
+            border-radius: 50%;
+            background-color: #E8EAF6;
+            transition: all 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .amoeba {
+            position: absolute;
+            border-radius: 50%;
+            background-color: #7986CB;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            transition: all 0.5s ease;
+            cursor: pointer;
+            opacity: 0;
+            transform: scale(0);
+        }
+        .amoeba.active {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .amoeba-text {
+            text-align: center;
+            transition: opacity 0.3s ease;
+        }
+        .tooltip {
+            visibility: hidden;
+            width: 160px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 5px 0;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -80px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .amoeba:hover .tooltip {
+            visibility: visible;
+            opacity: 1;
+        }
+        .slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 5px;
+            background: #d3d3d3;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+        .slider:hover {
+            opacity: 1;
+        }
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3949AB;
+            cursor: pointer;
+        }
+        .slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3949AB;
+            cursor: pointer;
+            border: none;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-white/80 backdrop-blur-sm sticky top-0 z-50 shadow-sm">
+        <nav class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <h1 class="text-xl md:text-2xl font-bold text-gray-800">稲盛和夫の哲学</h1>
+            <div class="hidden md:flex space-x-8">
+                <a href="#introduction" class="nav-link active">序論</a>
+                <a href="#philosophy" class="nav-link">哲学の核心</a>
+                <a href="#impact" class="nav-link">実践と影響</a>
+                <a href="#legacy" class="nav-link">現代への継承</a>
+            </div>
+            <button id="mobile-menu-button" class="md:hidden focus:outline-none">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+            </button>
+        </nav>
+        <div id="mobile-menu" class="hidden md:hidden">
+            <a href="#introduction" class="block py-2 px-6 text-sm hover:bg-gray-100">序論</a>
+            <a href="#philosophy" class="block py-2 px-6 text-sm hover:bg-gray-100">哲学の核心</a>
+            <a href="#impact" class="block py-2 px-6 text-sm hover:bg-gray-100">実践と影響</a>
+            <a href="#legacy" class="block py-2 px-6 text-sm hover:bg-gray-100">現代への継承</a>
+        </div>
+    </header>
+
+    <main>
+        <section id="introduction" class="py-16 md:py-24 bg-white">
+            <div class="container mx-auto px-6 text-center">
+                <div class="max-w-4xl mx-auto">
+                    <h2 class="text-3xl md:text-5xl font-bold text-gray-800 mb-4">心を高める、経営を伸ばす</h2>
+                    <p class="text-lg md:text-xl text-gray-600 mb-8">稲盛和夫の哲学は、単なる経営論ではありません。それは、人生と仕事の成功が、私たちの内なる「心」のあり方によっていかに決定されるかを示す、普遍的な指針です。このダッシュボードでは、その深遠な思想を対話的に探求します。</p>
+                    <blockquote class="border-l-4 border-indigo-500 pl-4 italic text-gray-700 text-left max-w-2xl mx-auto">
+                        「人生・仕事の結果は、考え方と熱意と能力の三つの要素の掛け算で決まる」
+                    </blockquote>
+                </div>
+            </div>
+        </section>
+
+        <section id="philosophy" class="py-16 md:py-24">
+            <div class="container mx-auto px-6">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl md:text-4xl font-bold">哲学の核心</h2>
+                    <p class="text-lg text-gray-600 mt-2">稲盛哲学を構成する主要な概念を、インタラクティブに体験しましょう。</p>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-12 items-center">
+                    <div class="glass-card rounded-xl p-6 md:p-8 shadow-lg">
+                        <h3 class="text-2xl font-bold mb-4 text-center">人生の方程式を解く</h3>
+                        <p class="text-gray-700 mb-6">稲盛氏の「成功の方程式」は、人生と仕事の結果を「考え方」「熱意」「能力」の積で表します。下のスライダーを動かして、「考え方」が持つ決定的な力を体感してください。</p>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label for="ability" class="font-medium flex justify-between">
+                                    能力 (0-100)
+                                    <span id="ability-value" class="text-indigo-600 font-bold">80</span>
+                                </label>
+                                <input type="range" id="ability" min="0" max="100" value="80" class="w-full slider">
+                            </div>
+                            <div>
+                                <label for="passion" class="font-medium flex justify-between">
+                                    熱意 (0-100)
+                                    <span id="passion-value" class="text-indigo-600 font-bold">90</span>
+                                </label>
+                                <input type="range" id="passion" min="0" max="100" value="90" class="w-full slider">
+                            </div>
+                            <div>
+                                <label for="mindset" class="font-medium flex justify-between">
+                                    考え方 (-100 to +100)
+                                    <span id="mindset-value" class="text-indigo-600 font-bold">95</span>
+                                </label>
+                                <input type="range" id="mindset" min="-100" max="100" value="95" class="w-full slider">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="chart-container">
+                            <canvas id="resultChart"></canvas>
+                        </div>
+                        <p id="resultText" class="text-center text-2xl font-bold mt-4"></p>
+                    </div>
+                </div>
+
+                <div class="mt-20 grid md:grid-cols-2 gap-12 items-center">
+                    <div class="flex flex-col items-center justify-center">
+                        <div id="amoeba-main" class="amoeba-container">
+                            <span class="amoeba-text text-xl font-bold text-gray-700">会社組織</span>
+                        </div>
+                        <button id="activate-amoeba" class="mt-6 bg-indigo-600 text-white font-bold py-2 px-6 rounded-full hover:bg-indigo-700 transition-colors">アメーバ経営を起動</button>
+                    </div>
+                    <div class="glass-card rounded-xl p-6 md:p-8 shadow-lg">
+                        <h3 class="text-2xl font-bold mb-4">アメーバ経営</h3>
+                        <p class="text-gray-700 mb-4">組織を「アメーバ」と呼ばれる独立採算の小集団に分け、全従業員が経営に参画する意識を持つ「全員参加経営」を実現する手法です。</p>
+                        <p class="text-gray-700">左のボタンを押して、組織がアメーバに分割される様子をご覧ください。各アメーバにカーソルを合わせると、その役割が表示されます。</p>
+                    </div>
+                </div>
+
+                <div class="mt-20">
+                    <h3 class="text-2xl font-bold mb-6 text-center">哲学の柱</h3>
+                    <p class="text-center text-gray-600 mb-8">各カードをクリックして詳細をご覧ください</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        <div class="philosophy-card glass-card rounded-xl shadow-lg p-6 h-48 flex flex-col justify-center items-center text-center" data-philosophy="altruism">
+                            <h4 class="text-xl font-bold">利他の心</h4>
+                            <p class="text-sm text-gray-600 mt-2">(Altruism)</p>
+                            <div class="mt-4 w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
+                                <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                            </div>
+                        </div>
+                        <div class="philosophy-card glass-card rounded-xl shadow-lg p-6 h-48 flex flex-col justify-center items-center text-center" data-philosophy="principles">
+                            <h4 class="text-xl font-bold">原理原則の重視</h4>
+                            <p class="text-sm text-gray-600 mt-2">(Primacy of Principles)</p>
+                            <div class="mt-4 w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
+                                <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                            </div>
+                        </div>
+                        <div class="philosophy-card glass-card rounded-xl shadow-lg p-6 h-48 flex flex-col justify-center items-center text-center" data-philosophy="respect">
+                            <h4 class="text-xl font-bold">商いの極意は「尊敬」</h4>
+                            <p class="text-sm text-gray-600 mt-2">(Goal is Respect)</p>
+                            <div class="mt-4 w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
+                                <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Philosophy Modal -->
+                <div id="philosophyModal" class="modal">
+                    <div class="modal-content">
+                        <span class="close">&times;</span>
+                        <h2 id="modalTitle" class="text-2xl font-bold mb-4 text-indigo-600"></h2>
+                        <p id="modalContent" class="text-gray-700 leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="impact" class="py-16 md:py-24 bg-white">
+            <div class="container mx-auto px-6">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl md:text-4xl font-bold">実践と影響</h2>
+                    <p class="text-lg text-gray-600 mt-2">稲盛哲学は、いかにして現実の組織を変革したのか。</p>
+                </div>
+
+                <div class="grid lg:grid-cols-2 gap-12 items-start">
+                    <div class="glass-card rounded-xl p-6 md:p-8 shadow-lg">
+                        <h3 class="text-2xl font-bold mb-4">ケーススタディ：日本航空(JAL)の再生</h3>
+                        <p class="text-gray-700 mb-6">2010年に経営破綻したJAL。稲盛氏は無給で会長に就任し、「JALフィロソフィ」と「アメーバ経営」を導入。従業員の意識改革を断行し、わずか2年8ヶ月で奇跡的なV字回復を成し遂げました。</p>
+                        <div class="bg-gray-100 rounded-lg p-6">
+                            <div class="flex justify-between items-center mb-4">
+                                <span class="font-bold text-red-600">破綻時 (2010)</span>
+                                <span class="font-bold text-green-600">再上場時 (2012)</span>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium">営業利益</p>
+                                <div class="flex items-center space-x-2">
+                                    <span class="text-red-500">-1,337億円</span>
+                                    <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                        <div class="bg-gradient-to-r from-red-500 to-green-500 h-2.5 rounded-full" style="width: 100%"></div>
+                                    </div>
+                                    <span class="text-green-500">+2,049億円</span>
+                                </div>
+                            </div>
+                             <div class="mt-4">
+                                <p class="text-sm font-medium">従業員の意識</p>
+                                <div class="flex items-center space-x-2">
+                                    <span class="text-gray-500">官僚的・他人事</span>
+                                    <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                        <div class="bg-gradient-to-r from-red-500 to-green-500 h-2.5 rounded-full" style="width: 100%"></div>
+                                    </div>
+                                    <span class="text-gray-500">当事者意識・採算意識</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-xl p-6 md:p-8 shadow-lg">
+                        <h3 class="text-2xl font-bold mb-4">哲学導入の効果</h3>
+                        <p class="text-gray-700 mb-6">稲盛哲学は、京セラやJALだけでなく、盛和塾を通じて数多くの企業の成長に貢献しました。その影響は、業種を超えて広がっています。</p>
+                        <div class="chart-container h-80">
+                            <canvas id="impactChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="legacy" class="py-16 md:py-24">
+            <div class="container mx-auto px-6">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl md:text-4xl font-bold">現代への継承</h2>
+                    <p class="text-lg text-gray-600 mt-2">稲盛哲学は、21世紀のリーダーに何を問いかけるのか。</p>
+                </div>
+
+                <div class="max-w-4xl mx-auto glass-card rounded-xl p-6 md:p-8 shadow-lg mb-12">
+                     <h3 class="text-2xl font-bold mb-6 text-center">批判的視点と哲学の真意</h3>
+                     <div class="space-y-6">
+                        <div>
+                            <h4 class="font-bold text-lg text-red-600">批判：時代錯誤の精神論か？</h4>
+                            <p class="text-gray-700 mt-1">「誰にも負けない努力」といった言葉は、現代のワークライフバランスと矛盾し、過重労働を助長する可能性があると指摘されることがあります。</p>
+                        </div>
+                        <hr>
+                        <div>
+                            <h4 class="font-bold text-lg text-green-700">哲学の真意：物心両面の幸福の追求</h4>
+                            <p class="text-gray-700 mt-1">稲盛哲学の究極の目的は「全従業員の物心両面の幸福」です。厳しい努力の要求は、搾取のためではなく、仕事を通じて人間性を高め、深い充足感を得るための「修行」として位置づけられています。それは、単なる労働と生活の分離を超えた、統合的な幸福を目指すものです。</p>
+                        </div>
+                     </div>
+                </div>
+
+                <div class="max-w-4xl mx-auto text-center">
+                    <h3 class="text-2xl font-bold mb-4">最終評価：あなたにとっての稲盛哲学</h3>
+                    <p class="text-gray-700 mb-8">稲盛哲学は、短期的な利益や安易な成功を約束するものではありません。リーダーに深い自己変革と倫理観を要求する、厳しくも強力なフレームワークです。しかし、真に強靭で、目的に導かれた組織を築きたいと願う者にとって、その教えは時代を超えた価値を持ち続けます。</p>
+                    <a href="https://www.kyocera.co.jp/inamori/" target="_blank" class="bg-indigo-600 text-white font-bold py-3 px-8 rounded-full hover:bg-indigo-700 transition-colors">
+                        さらに詳しく学ぶ
+                    </a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-gray-800 text-white py-8">
+        <div class="container mx-auto px-6 text-center">
+            <p>このページは、稲盛和夫氏の著書『心を高める、経営を伸ばす』に関する公開情報に基づき、教育目的で作成されたインタラクティブ・ダッシュボードです。</p>
+            <p class="text-sm mt-2">&copy; 2025 Interactive Dashboard. All Rights Reserved.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Mobile menu functionality
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+            
+            mobileMenuButton.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+
+            // Close mobile menu when clicking nav links
+            const navLinks = document.querySelectorAll('header a');
+            navLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                    mobileMenu.classList.add('hidden');
+                });
+            });
+
+            // Navigation active state management
+            const sections = document.querySelectorAll('main section');
+            const headerNavLinks = document.querySelectorAll('header nav a');
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        headerNavLinks.forEach(link => {
+                            link.classList.remove('active');
+                            if (link.getAttribute('href').substring(1) === entry.target.id) {
+                                link.classList.add('active');
+                            }
+                        });
+                    }
+                });
+            }, { rootMargin: "-50% 0px -50% 0px" });
+
+            sections.forEach(section => {
+                observer.observe(section);
+            });
+
+            // Success equation calculator
+            const abilitySlider = document.getElementById('ability');
+            const passionSlider = document.getElementById('passion');
+            const mindsetSlider = document.getElementById('mindset');
+            const resultText = document.getElementById('resultText');
+            const abilityValue = document.getElementById('ability-value');
+            const passionValue = document.getElementById('passion-value');
+            const mindsetValue = document.getElementById('mindset-value');
+
+            const ctx = document.getElementById('resultChart').getContext('2d');
+            const resultChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['人生・仕事の結果'],
+                    datasets: [{
+                        label: '結果',
+                        data: [0],
+                        backgroundColor: ['#3949AB'],
+                        borderColor: ['#303F9F'],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            min: -1000000,
+                            max: 1000000,
+                            ticks: {
+                                callback: function(value) {
+                                    return Math.abs(value) >= 1000 ? (value / 1000) + 'k' : value;
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return '結果: ' + context.parsed.x.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            function updateResult() {
+                const ability = parseInt(abilitySlider.value);
+                const passion = parseInt(passionSlider.value);
+                const mindset = parseInt(mindsetSlider.value);
+                const result = ability * passion * mindset;
+
+                // Update display values
+                abilityValue.textContent = ability;
+                passionValue.textContent = passion;
+                mindsetValue.textContent = mindset;
+
+                // Update chart
+                resultChart.data.datasets[0].data[0] = result;
+                resultChart.options.scales.x.min = mindset < 0 ? -1000000 : 0;
+                
+                // Update colors based on result
+                if (result < 0) {
+                    resultChart.data.datasets[0].backgroundColor = ['#E53E3E'];
+                    resultChart.data.datasets[0].borderColor = ['#C53030'];
+                    resultText.style.color = '#E53E3E';
+                } else {
+                    resultChart.data.datasets[0].backgroundColor = ['#3949AB'];
+                    resultChart.data.datasets[0].borderColor = ['#303F9F'];
+                    resultText.style.color = '#38A169';
+                }
+                
+                resultChart.update();
+                resultText.textContent = `結果: ${result.toLocaleString()}`;
+            }
+
+            // Add event listeners for sliders
+            abilitySlider.addEventListener('input', updateResult);
+            passionSlider.addEventListener('input', updateResult);
+            mindsetSlider.addEventListener('input', updateResult);
+            
+            // Initialize the calculator
+            updateResult();
+
+            // Amoeba management visualization (FIXED)
+            const activateAmoebaBtn = document.getElementById('activate-amoeba');
+            const amoebaContainer = document.getElementById('amoeba-main');
+            let amoebaActivated = false;
+
+            const amoebaData = [
+                { text: '営業', size: 60, top: '5%', left: '40%', tooltip: '顧客との最前線' },
+                { text: '開発', size: 70, top: '30%', left: '5%', tooltip: '新技術を創造' },
+                { text: '製造', size: 80, top: '60%', left: '30%', tooltip: '高品質な製品を生産' },
+                { text: '管理', size: 50, top: '35%', left: '65%', tooltip: '経営をサポート' },
+                { text: '人事', size: 45, top: '65%', left: '70%', tooltip: '人材を育成' },
+            ];
+
+            // Create amoeba elements in advance but keep them hidden
+            amoebaData.forEach((data, index) => {
+                const amoebaEl = document.createElement('div');
+                amoebaEl.className = 'amoeba';
+                amoebaEl.style.width = `${data.size}px`;
+                amoebaEl.style.height = `${data.size}px`;
+                amoebaEl.style.top = data.top;
+                amoebaEl.style.left = data.left;
+                amoebaEl.id = `amoeba-${index}`;
+                
+                const textNode = document.createTextNode(data.text);
+                const tooltipNode = document.createElement('span');
+                tooltipNode.className = 'tooltip';
+                tooltipNode.textContent = data.tooltip;
+
+                amoebaEl.appendChild(textNode);
+                amoebaEl.appendChild(tooltipNode);
+                amoebaContainer.appendChild(amoebaEl);
+            });
+
+            activateAmoebaBtn.addEventListener('click', () => {
+                const amoebaText = amoebaContainer.querySelector('.amoeba-text');
+                const amoebaElements = amoebaContainer.querySelectorAll('.amoeba');
+                
+                amoebaActivated = !amoebaActivated;
+                
+                if (amoebaActivated) {
+                    // Hide text and show amoebas
+                    amoebaText.style.opacity = '0';
+                    setTimeout(() => {
+                        amoebaText.style.display = 'none';
+                        amoebaElements.forEach((el, index) => {
+                            setTimeout(() => {
+                                el.classList.add('active');
+                            }, index * 100);
+                        });
+                    }, 300);
+                    activateAmoebaBtn.textContent = '組織を統合';
+                } else {
+                    // Hide amoebas and show text
+                    amoebaElements.forEach((el, index) => {
+                        setTimeout(() => {
+                            el.classList.remove('active');
+                        }, index * 50);
+                    });
+                    setTimeout(() => {
+                        amoebaText.style.display = 'block';
+                        amoebaText.style.opacity = '1';
+                    }, 500);
+                    activateAmoebaBtn.textContent = 'アメーバ経営を起動';
+                }
+            });
+            
+            // Philosophy cards modal functionality
+            const philosophyCards = document.querySelectorAll('.philosophy-card');
+            const modal = document.getElementById('philosophyModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalContent = document.getElementById('modalContent');
+            const closeBtn = document.querySelector('.close');
+
+            const philosophyData = {
+                'altruism': {
+                    title: '利他の心 (Altruism)',
+                    content: '稲盛哲学の核心となる考え方です。他者の利益を優先する心で、従業員、顧客、そして社会全体の幸福を最優先に考えることを意味します。\n\n一見すると自分の利益を犠牲にするように見えますが、稲盛氏は「利他の心で行動すれば、巡り巡って自分にも大きな利益が返ってくる」と説いています。これは単なる道徳論ではなく、持続可能なビジネスの基盤となる実践的な原理です。\n\nKDDI設立時も「国民のために通信料金を下げたい」という利他の動機から始まり、結果として大きな事業成功を収めました。'
+                },
+                'principles': {
+                    title: '原理原則の重視 (Primacy of Principles)',
+                    content: '稲盛氏が最も重視する判断基準は「人間として何が正しいのか」という普遍的な原理原則です。\n\n業界の常識や短期的な利益、あるいは複雑な理論に惑わされることなく、シンプルで根源的な倫理観に基づいて全ての意思決定を行うという考え方です。\n\n経営学の専門教育を受けていなかった稲盛氏が、この原理原則を羅針盤として京セラを世界企業に育て上げたことは、その有効性を証明しています。「動機善なりや、私心なかりしか」という自問自答は、この原理原則の実践例として有名です。'
+                },
+                'respect': {
+                    title: '商いの極意は「尊敬」 (Goal is Respect)',
+                    content: '稲盛氏は、単なる顧客満足を超えた地点を目指すべきだと説きます。それは顧客から「尊敬」されることです。\n\n尊敬されるならば、顧客は価格の問題で買うか買わないかを議論することなく、無条件でその企業の製品やサービスを選んでくれるはずだと考えています。\n\nこれは商取引の関係性を、単なる売り手と買い手の関係から、深い信頼と敬意に基づく人間関係へと昇華させる思想です。京セラの製品が世界中で高い評価を受け続けているのは、この哲学の実践の結果と言えるでしょう。'
+                }
+            };
+
+            philosophyCards.forEach(card => {
+                card.addEventListener('click', () => {
+                    const philosophyType = card.getAttribute('data-philosophy');
+                    const data = philosophyData[philosophyType];
+                    
+                    modalTitle.textContent = data.title;
+                    modalContent.textContent = data.content;
+                    modal.style.display = 'block';
+                    
+                    // Add animation effect
+                    const modalContentEl = modal.querySelector('.modal-content');
+                    modalContentEl.style.animation = 'none';
+                    setTimeout(() => {
+                        modalContentEl.style.animation = 'modalFadeIn 0.3s ease';
+                    }, 10);
+                });
+            });
+
+            // Close modal functionality
+            closeBtn.addEventListener('click', () => {
+                modal.style.display = 'none';
+            });
+
+            // Close modal when clicking outside
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.style.display = 'none';
+                }
+            });
+
+            // Close modal with Escape key
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && modal.style.display === 'block') {
+                    modal.style.display = 'none';
+                }
+            });
+            const impactCtx = document.getElementById('impactChart').getContext('2d');
+            const impactChart = new Chart(impactCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['京セラ\n(製造業)', 'KDDI\n(通信業)', 'JAL\n(航空業)', '鳥貴族\n(飲食業)'],
+                    datasets: [{
+                        label: '哲学導入による変革',
+                        data: [95, 90, 98, 85],
+                        backgroundColor: [
+                            'rgba(57, 73, 171, 0.7)',
+                            'rgba(121, 134, 203, 0.7)',
+                            'rgba(220, 53, 69, 0.7)',
+                            'rgba(25, 135, 84, 0.7)'
+                        ],
+                        borderColor: [
+                            '#3949AB',
+                            '#7986CB',
+                            '#DC3545',
+                            '#198754'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + "%"
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `変革指数: ${context.parsed.y}%`;
+                                }
+                            }
+                        },
+                        title: {
+                            display: true,
+                            text: '各社における哲学導入のインパクト（概念図）'
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
